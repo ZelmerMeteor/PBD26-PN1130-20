@@ -3,14 +3,16 @@
 # Podstawy baz danych
 
 
-dzień i godz zajęć: (np. pn 11:15) 
+dzień i godz zajęć: pn 11:15 
 
-nr zespołu: (np. 1)
+nr zespołu: 20
 
-**Autorzy:** (Imiona i nazwiska autorów)
+**Autorzy:** 
+- Sebastian Rogóż
+- Szymon Piechnik
+- Alan Bieszczad 
 
-ew. link do repozytorium git: ...
-
+[link do repozytorium git](https://github.com/ZelmerMeteor/PBD26-PN1130-20.git)
 
 ---
 
