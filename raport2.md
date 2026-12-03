@@ -121,3 +121,22 @@ nr zespołu: 20
 - bieżące stany magazynowe i produkty zaplanowane do produkcji,
 - sprzedaż grup produktów w tygodniach i miesiącach,
 - plan produkcji poszczególnych produktów w wybranym przedziale czasu.
+
+
+### Historie użytkowników
+- Klient zgłasza się do firmy z problemem - zgubiona przesyłka. Kierownik sprzedaży wyszukuje jego zamówienie i sprawdza status zamówienia - jeśli została wysłana, to kontaktuje się z firmą kurierską.
+- Klient chce zrobić duże zamówienie dla swojej firmy - w zależności od kosztu zamówienia oraz jego historii zamówień, naliczany jest mu rabat. System rezerwuje produkty, które klient uwzględnił w zamówieniu i ewentualnie zleca produkcję aktualnie niedostępnych.
+- Podczas pracy monter zauważa że otrzymana część biurka ma defekt produkcyjny i nie nadaje się do instalacji, melduje ten brak kierownikowi, który dodaje to zdarzenie w systemie i zamawia dodatkowy egzemplarz części z magazynu, brakująca część jest dodawana do planu produkcji podzespołów
+- W trakcie kontroli jakości okazuje się, że monter źle wykonał zadanie i wykonany mebel nie nadaje się do sprzedaży. Kierownik zgłasza konieczność wyprodukowania jeszcze jednego egzemplarza, jeżeli nie ma marginesu czasu, opóźnienie jest rejestrowane i komunikowane klientowi.
+- Klient z powodu złej sytuacji finansowej wycofuje się z zamówienia. Wyprodukowane meble zostają w magazynie i są przeznaczane na rzecz innych zamówień. Od klienta pobierana jest umówiona kara za anulowanie/zatrzymywana jest zaliczka. Status zamówienia jest aktualizowany na anulowany.
+
+
+### Kwestie do doprecyzowania:
+- Źródło komponentów mebli, czy są kupowane z zewnątrz, czy produkowane przez firmę
+- Jak rozwiązać kwestię rezygnacji z zamówienia. Zaliczki czy kary za odstąpienie.
+- Do kogo/czego są przypisywane błędy produkcji. Konkretny pracownik, zmiana.
+- Jak obliczana jest dostawa.
+- Na jakiej zasadzie przyjmowane są zamówienia.
+- Zamówienia są przyjmowane i realizowane liniowo, jeżeli czas realizacji zamówienia A najpierw uniemożliwi wykonanie zlecenia B, zostaje ono odrzucone. 
+- W przypadku gdy klient A ustanowi datę odbioru na odległy punkt w przyszłości, zamówienie klienta B o krótszym terminie przesuwa realizację zamówienia klienta A jeżeli przez nie, nie byłaby możliwa realizacja zamówienia B w terminie.
+- Czy uwzględniamy w ogóle zdarzenie wadliwego produktu
