@@ -1,19 +1,17 @@
-może się wywalić coś na produkcji albo cała produkcja na jakiś czas
-zakładamy obie opcje zamawiania - jak najszybciej albo na kiedyśtam
+# może się wywalić coś na produkcji albo cała produkcja na jakiś czas
+# zakładamy obie opcje zamawiania - jak najszybciej albo na kiedyśtam
 
-trzeba wymyślić jakąś metrykę mocy przerobowej 
-uwzględnić kalendarz, święta weekendy, chorych pracowników
-nie trzeba ogarniać dostawy
+# trzeba wymyślić jakąś metrykę mocy przerobowej 
+# uwzględnić kalendarz, święta weekendy, chorych pracowników
+# nie trzeba ogarniać dostawy
 
-typ klienta to może być boolean
+# typ klienta to może być boolean
 
-tabela dla statusów jak z kategoriami
-można wywalić przeliczoną kwotę w zamówieniach - redundantna
+# tabela dla statusów jak z kategoriami 
+# można wywalić przeliczoną kwotę w zamówieniach - redundantna
 
-można wywalić stan magazynowy?? nvm
+# dorobić kalendarz moc przerobowej
 
-dorobić kalendarz moc przerobowej
-
-uwzgględnić gdzieś w tabeli ten baseline dla magazynu
+# uwzgględnić gdzieś w tabeli ten baseline dla magazynu
 
 lepiej będzie pozamieniac tą tabelę zleceń zamówień na dzienną
