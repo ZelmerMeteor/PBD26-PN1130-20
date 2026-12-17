@@ -128,3 +128,35 @@ GO
 
 --vw_PlanProdukcjiHarmonogram
 --Autor: AB, Sprawdzajacy:
+CREATE OR ALTER VIEW dbo.vw_PlanProdukcjiHarmonogram
+AS
+SELECT pp.PlanID,
+       pp.DataProdukcji,
+       mp.Godziny AS DostepneGodzinyDnia,
+       p.ProduktID,
+       p.Nazwa AS NazwaProduktu,
+       pp.ZamowienieID,
+       pp.IloscZaplanowana,
+       pp.IloscWyprodukowana,
+       pp.CzyZrealizowane,
+       p.CzasProdukcjiGodz,
+       CAST(pp.IloscZaplanowana * p.CzasProdukcjiGodz AS DECIMAL(10,2)) AS ZaplanowaneGodziny,
+       mp.Uwagi AS UwagiDoDnia
+FROM dbo.PlanProdukcji pp
+    JOIN dbo.Produkty p ON p.ProduktID = pp.ProduktID
+    LEFT JOIN dbo.MocePrzerobowe mp ON mp.Data = pp.DataProdukcji
+GO
+
+--vw_OfertaDlaKlienta
+--Autor: AB, Sprawdzajacy:
+CREATE OR ALTER VIEW dbo.vw_OfertaDlaKlienta
+AS
+SELECT p.ProduktID,
+       p.Nazwa AS NazwaProduktu,
+       k.NazwaKategorii,
+       p.CenaSprzedazy,
+       p.StanMagazynowy,
+       CASE WHEN p.StanMagazynowy > 0 THEN 1 ELSE 0 END AS CzyDostepny
+FROM dbo.Produkty p
+    JOIN KategorieProduktow k ON k.KategoriaID = p.KategoriaID;
+GO
