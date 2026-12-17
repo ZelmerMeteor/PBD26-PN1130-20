@@ -1,29 +1,27 @@
--- Autor: SR Sprawdzający:
+-- Autor: SR
+-- Sprawdzający: SP
 
+USE master;
+GO
+
+IF DB_ID(N'ProjektPBD_dev') IS NOT NULL
+BEGIN
+    ALTER DATABASE ProjektPBD_dev SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE ProjektPBD_dev;
+END;
+GO
 
 CREATE DATABASE ProjektPBD_dev;
 GO
-USE ProjektPBD_dev;
-GO
 
-DROP TABLE IF EXISTS PlanProdukcji;
-DROP TABLE IF EXISTS MocePrzerobowe;
-DROP TABLE IF EXISTS Platnosci;
-DROP TABLE IF EXISTS PozycjeZamowienia;
-DROP TABLE IF EXISTS Zamowienia;
-DROP TABLE IF EXISTS StatusyZam;
-DROP TABLE IF EXISTS SkladProduktu;
-DROP TABLE IF EXISTS Komponenty;
-DROP TABLE IF EXISTS Produkty;
-DROP TABLE IF EXISTS KategorieProduktow;
-DROP TABLE IF EXISTS Klienci;
+USE ProjektPBD_dev;
 GO
 
 CREATE TABLE Klienci
 (
     KlientID   INT IDENTITY (1,1)
         CONSTRAINT PK_Klienci PRIMARY KEY,
-    TypKlienta BIT           NOT NULL, -- 0 = osoba prywatna, 1 = firma
+    TypKlienta BIT           NOT NULL,
     NazwaFirmy NVARCHAR(150) NULL,
     Imie       NVARCHAR(30)  NOT NULL,
     Nazwisko   NVARCHAR(30)  NOT NULL,
@@ -39,6 +37,7 @@ CREATE TABLE Klienci
         (TypKlienta = 1 AND NazwaFirmy IS NOT NULL AND NIP IS NOT NULL)
         )
 );
+GO
 
 CREATE TABLE KategorieProduktow
 (
@@ -47,6 +46,7 @@ CREATE TABLE KategorieProduktow
     NazwaKategorii NVARCHAR(80) NOT NULL
         CONSTRAINT UQ_Kategorie_Nazwa UNIQUE
 );
+GO
 
 CREATE TABLE Komponenty
 (
@@ -59,6 +59,7 @@ CREATE TABLE Komponenty
     KosztJednostkowy DECIMAL(10, 2) NOT NULL
         CONSTRAINT CK_Komponenty_Koszt CHECK (KosztJednostkowy >= 0)
 );
+GO
 
 CREATE TABLE StatusyZam
 (
@@ -67,6 +68,7 @@ CREATE TABLE StatusyZam
     NazwaStatusu NVARCHAR(30) NOT NULL
         CONSTRAINT UQ_StatusyZam_Nazwa UNIQUE
 );
+GO
 
 CREATE TABLE MocePrzerobowe
 (
@@ -76,6 +78,7 @@ CREATE TABLE MocePrzerobowe
         CONSTRAINT CK_Moce_Godziny CHECK (Godziny >= 0),
     Uwagi   NVARCHAR(100) NULL
 );
+GO
 
 CREATE TABLE Produkty
 (
@@ -98,6 +101,7 @@ CREATE TABLE Produkty
         CONSTRAINT DF_Produkty_Docelowa DEFAULT 0
         CONSTRAINT CK_Produkty_Docelowa CHECK (DocelowaIlosc >= 0)
 );
+GO
 
 CREATE TABLE SkladProduktu
 (
@@ -109,28 +113,33 @@ CREATE TABLE SkladProduktu
         CONSTRAINT CK_Sklad_Ilosc CHECK (IloscPotrzebna > 0),
     CONSTRAINT PK_SkladProduktu PRIMARY KEY (ProduktID, KomponentID)
 );
+GO
 
 CREATE TABLE Zamowienia
 (
     ZamowienieID            INT IDENTITY (1,1)
         CONSTRAINT PK_Zamowienia PRIMARY KEY,
-    KlientID                INT           NOT NULL
+    KlientID                INT            NOT NULL
         CONSTRAINT FK_Zamowienia_Klienci REFERENCES Klienci (KlientID),
-    DataZamowienia          DATETIME2     NOT NULL
+    DataZamowienia          DATETIME2      NOT NULL
         CONSTRAINT DF_Zamowienia_Data DEFAULT SYSDATETIME(),
-    WymaganaDataRealizacji  DATE          NULL, -- NULL = tryb ASAP (jak najszybciej)
-    SzacowanaDataRealizacji DATE          NOT NULL,
-    StatusID                INT           NOT NULL
+    WymaganaDataRealizacji  DATE           NULL,
+    SzacowanaDataRealizacji DATE           NOT NULL,
+    StatusID                INT            NOT NULL
         CONSTRAINT DF_Zamowienia_Status DEFAULT 1
         CONSTRAINT FK_Zamowienia_Statusy REFERENCES StatusyZam (StatusID),
-    RabatProcent            DECIMAL(5, 2) NOT NULL
+    RabatProcent            DECIMAL(5, 2)  NOT NULL
         CONSTRAINT DF_Zamowienia_Rabat DEFAULT 0
         CONSTRAINT CK_Zamowienia_Rabat CHECK (RabatProcent BETWEEN 0 AND 100),
-    Region                  NVARCHAR(60)  NOT NULL,
+    Region                  NVARCHAR(60)   NOT NULL,
+    KwotaKaryLubZaliczki    DECIMAL(12, 2) NOT NULL
+        CONSTRAINT DF_Zamowienia_KaraZaliczka DEFAULT 0
+        CONSTRAINT CK_Zamowienia_KaraZaliczka CHECK (KwotaKaryLubZaliczki >= 0),
     CONSTRAINT CK_Zamowienia_Daty CHECK (
         WymaganaDataRealizacji IS NULL OR WymaganaDataRealizacji >= CAST(DataZamowienia AS DATE)
         )
 );
+GO
 
 CREATE TABLE PozycjeZamowienia
 (
@@ -144,6 +153,7 @@ CREATE TABLE PozycjeZamowienia
         CONSTRAINT CK_Pozycje_Cena CHECK (CenaJednostkowa > 0),
     CONSTRAINT PK_PozycjeZamowienia PRIMARY KEY (ZamowienieID, ProduktID)
 );
+GO
 
 CREATE TABLE Platnosci
 (
@@ -161,6 +171,7 @@ CREATE TABLE Platnosci
     DataPlatnosci   DATETIME2      NOT NULL
         CONSTRAINT DF_Platnosci_Data DEFAULT SYSDATETIME()
 );
+GO
 
 CREATE TABLE PlanProdukcji
 (
@@ -177,7 +188,24 @@ CREATE TABLE PlanProdukcji
     IloscWyprodukowana INT  NOT NULL
         CONSTRAINT DF_Plan_Wyprodukowana DEFAULT 0
         CONSTRAINT CK_Plan_Wyprodukowana CHECK (IloscWyprodukowana >= 0),
+    IloscOdrzucona     INT  NOT NULL
+        CONSTRAINT DF_Plan_Odrzucona DEFAULT 0
+        CONSTRAINT CK_Plan_Odrzucona CHECK (IloscOdrzucona >= 0),
     CzyZrealizowane    BIT  NOT NULL
         CONSTRAINT DF_Plan_Zrealizowane DEFAULT 0
+);
+GO
+
+CREATE TABLE HistoriaStatusowZamowien
+(
+    HistoriaID   INT IDENTITY (1,1)
+        CONSTRAINT PK_HistoriaStatusowZamowien PRIMARY KEY,
+    ZamowienieID INT           NOT NULL
+        CONSTRAINT FK_HistoriaStatusow_Zamowienia REFERENCES Zamowienia (ZamowienieID) ON DELETE CASCADE,
+    StatusID     INT           NOT NULL
+        CONSTRAINT FK_HistoriaStatusow_Statusy REFERENCES StatusyZam (StatusID),
+    DataZmiany   DATETIME2     NOT NULL
+        CONSTRAINT DF_HistoriaStatusow_Data DEFAULT SYSDATETIME(),
+    Komentarz    NVARCHAR(200) NULL
 );
 GO

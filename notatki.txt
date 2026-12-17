@@ -14,4 +14,18 @@
 
 # uwzgględnić gdzieś w tabeli ten baseline dla magazynu
 
-lepiej będzie pozamieniac tą tabelę zleceń zamówień na dzienną
+# lepiej będzie pozamieniac tą tabelę zleceń zamówień na dzienną
+
+
+Funkcja oblicz rabat jest potencjalnie do zmiany:
+    -mało elastyczna
+    
+    -można dodać dodatkową tabelę słownikową z progami rabatów i na jej podstawie wyliczać automatycznie rabaty
+    -dodać argument do funkcji żeby móc liczyć customowe procenty (w zasadzie kalkulator)
+    -funkcja sprawdzałąby też marżę z podanym rabatem żeby zobaczyć czy firma nie sprzeda czegoś ze stratą
+
+
+Procedura planowania jest z założenia problematyczna:
+    -w obecnej formie schematu nie można rozdzielić produkcji jednego mebla na 2 dni
+    -jeżeli zachłan zapcha sobie jakiś dzień tak że nie da się zmieścić w jednym dniu całego mebla to da się doprowadzić do sytuacji gdzie nie możemy przyjąć zamówienia mimo wolnych roboczogodzin
+        

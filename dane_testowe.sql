@@ -1,9 +1,11 @@
--- Wygenerowane za pomocą Google Gemini Plus
+-- Dane testowe: szkielet wygenerowany za pomocą Google Gemini Plus, poprawiony ręcznie z pomocą Claude.
+-- Skrypt uruchamiać po procedurach (korzysta z dbo.ZaplanujProdukcje), a przed triggerami.
 
 USE ProjektPBD_dev;
 GO
 
 SET NOCOUNT ON;
+SET DATEFIRST 7;
 
 BEGIN TRY
     BEGIN TRAN;
@@ -11,35 +13,36 @@ BEGIN TRY
     -- 1. KategorieProduktow (8)
     ;WITH src AS (
         SELECT * FROM (VALUES
-            (N'Meble biurowe'),
-            (N'Oświetlenie'),
-            (N'Wyposażenie warsztatowe'),
-            (N'Akcesoria domowe'),
-            (N'Systemy magazynowe'),
-            (N'Stanowiska robocze'),
-            (N'Oświetlenie przemysłowe'),
-            (N'Wyposażenie socjalne')
-        ) v(NazwaKategorii)
+            (1, N'Krzesła'),
+            (2, N'Biurka komputerowe'),
+            (3, N'Biurka gamingowe'),
+            (4, N'Stoły'),
+            (5, N'Fotele biurowe'),
+            (6, N'Fotele gamingowe'),
+            (7, N'Stojaki na projektory'),
+            (8, N'Tablice interaktywne')
+        ) v(Kolejnosc, NazwaKategorii)
     )
     INSERT INTO KategorieProduktow (NazwaKategorii)
     SELECT s.NazwaKategorii
     FROM src s
-    WHERE NOT EXISTS (SELECT 1 FROM KategorieProduktow t WHERE t.NazwaKategorii = s.NazwaKategorii);
+    WHERE NOT EXISTS (SELECT 1 FROM KategorieProduktow t WHERE t.NazwaKategorii = s.NazwaKategorii)
+    ORDER BY s.Kolejnosc;
 
-    -- 2. StatusyZam (5)
-    ;WITH src AS (
-        SELECT * FROM (VALUES
-            (N'Nowe'),
-            (N'W realizacji'),
-            (N'Wysłane'),
-            (N'Zrealizowane'),
-            (N'Anulowane')
-        ) v(NazwaStatusu)
-    )
-    INSERT INTO StatusyZam (NazwaStatusu)
-    SELECT s.NazwaStatusu
-    FROM src s
-    WHERE NOT EXISTS (SELECT 1 FROM StatusyZam t WHERE t.NazwaStatusu = s.NazwaStatusu);
+    -- 2. StatusyZam (6, stałe identyfikatory używane w procedurach, widokach i triggerach)
+    SET IDENTITY_INSERT StatusyZam ON;
+    INSERT INTO StatusyZam (StatusID, NazwaStatusu)
+    SELECT v.StatusID, v.NazwaStatusu
+    FROM (VALUES
+        (1, N'Złożone'),
+        (2, N'Opłacone'),
+        (3, N'W realizacji'),
+        (4, N'Wysłane'),
+        (5, N'Doręczone'),
+        (6, N'Anulowane')
+    ) v(StatusID, NazwaStatusu)
+    WHERE NOT EXISTS (SELECT 1 FROM StatusyZam s WHERE s.StatusID = v.StatusID);
+    SET IDENTITY_INSERT StatusyZam OFF;
 
     -- 3. Komponenty (30)
     DECLARE @i INT = 1;
@@ -59,18 +62,16 @@ BEGIN TRY
         DECLARE @kosztKomp DECIMAL(10, 2) = CAST(5.00 + (@i * 4.75) + ((@i % 5) * 3.20) AS DECIMAL(10, 2));
 
         IF NOT EXISTS (SELECT 1 FROM Komponenty WHERE Nazwa = @nazwaKomp)
-        BEGIN
             INSERT INTO Komponenty (Nazwa, TypMaterialu, KosztJednostkowy)
             VALUES (@nazwaKomp, @typMat, @kosztKomp);
-        END;
 
         SET @i += 1;
     END;
 
-    -- 4. MocePrzerobowe (120 dni od 2026-09-01)
+    -- 4. MocePrzerobowe (od 2026-09-01 do 2027-12-31)
     DECLARE @d DATE = '2026-09-01';
     DECLARE @dniDodane INT = 0;
-    WHILE @dniDodane < 120
+    WHILE @d <= '2027-12-31'
     BEGIN
         IF NOT EXISTS (SELECT 1 FROM MocePrzerobowe WHERE Data = @d)
         BEGIN
@@ -95,13 +96,29 @@ BEGIN TRY
         SET @dniDodane += 1;
     END;
 
-    -- 5. Produkty (25)
+    -- 5. Produkty (25, kategorie przypisywane po kolei)
+    DECLARE @nazwyProd TABLE (id INT, nazwa NVARCHAR(120));
+    INSERT INTO @nazwyProd VALUES
+        (1, N'Krzesło konferencyjne K1'),        (2, N'Biurko komputerowe B120'),
+        (3, N'Biurko gamingowe Raptor'),         (4, N'Stół laboratoryjny S160'),
+        (5, N'Fotel biurowy Ergo'),              (6, N'Fotel gamingowy Nitro'),
+        (7, N'Stojak mobilny na projektor P1'),  (8, N'Tablica interaktywna 65"'),
+        (9, N'Krzesło szkolne K2'),              (10, N'Biurko narożne B160'),
+        (11, N'Biurko gamingowe Raptor XL'),     (12, N'Stół komputerowy dwuosobowy'),
+        (13, N'Fotel biurowy Ergo Plus'),        (14, N'Fotel gamingowy Nitro Pro'),
+        (15, N'Stojak na projektor z półką P2'), (16, N'Tablica interaktywna 75"'),
+        (17, N'Krzesło obrotowe K3'),            (18, N'Biurko z regulacją wysokości'),
+        (19, N'Biurko gamingowe LED'),           (20, N'Stół konferencyjny S240'),
+        (21, N'Fotel kierowniczy Prestige'),     (22, N'Fotel gamingowy Nitro Compact'),
+        (23, N'Stojak teleskopowy P3'),          (24, N'Tablica interaktywna 86"'),
+        (25, N'Krzesło składane K4');
+
     DECLARE @cntKat INT = (SELECT COUNT(*) FROM KategorieProduktow);
 
     DECLARE @p INT = 1;
     WHILE @p <= 25
     BEGIN
-        DECLARE @nazwaProd NVARCHAR(120) = N'Produkt seryjny ' + RIGHT(N'00' + CAST(@p AS NVARCHAR(3)), 3);
+        DECLARE @nazwaProd NVARCHAR(120) = (SELECT nazwa FROM @nazwyProd WHERE id = @p);
         DECLARE @katID INT = (
             SELECT KategoriaID FROM (
                 SELECT KategoriaID, ROW_NUMBER() OVER (ORDER BY KategoriaID) AS rn
@@ -115,18 +132,16 @@ BEGIN TRY
         DECLARE @docel INT = @stan + 10 + (@p % 15);
 
         IF NOT EXISTS (SELECT 1 FROM Produkty WHERE Nazwa = @nazwaProd)
-        BEGIN
             INSERT INTO Produkty (
                 KategoriaID, Nazwa, CenaSprzedazy, CzasProdukcjiGodz,
                 KosztRobocizny, StanMagazynowy, DocelowaIlosc
             )
             VALUES (@katID, @nazwaProd, @cena, @czas, @robocizna, @stan, @docel);
-        END;
 
         SET @p += 1;
     END;
 
-    -- 6. SkladProduktu (dla każdego produktu 3-5 różnych komponentów)
+    -- 6. SkladProduktu (dla każdego produktu 5 różnych komponentów)
     ;WITH ProdList AS (
         SELECT ProduktID, ROW_NUMBER() OVER (ORDER BY ProduktID) AS p_rn
         FROM Produkty
@@ -190,7 +205,7 @@ BEGIN TRY
         DECLARE @nazwisko NVARCHAR(30) = (SELECT nazwisko FROM @nazwiska WHERE id = (((@k * 3) - 1) % 10) + 1);
         DECLARE @miasto NVARCHAR(80) = (SELECT miasto FROM @miasta WHERE id = ((@k - 1) % 8) + 1);
         DECLARE @email NVARCHAR(120) = N'klient' + CAST(@k AS NVARCHAR(10)) + N'@test-pbd.pl';
-        DECLARE @tel VARCHAR(20) = RIGHT('500000000' + CAST(100000 + @k AS VARCHAR(10)), 9);
+        DECLARE @tel VARCHAR(20) = '5' + RIGHT('00000000' + CAST(@k * 7919 AS VARCHAR(10)), 8);
         DECLARE @adres NVARCHAR(150) = N'ul. Przemysłowa ' + CAST(@k AS NVARCHAR(10));
 
         DECLARE @nazwaFirmy NVARCHAR(150) = CASE
@@ -203,21 +218,18 @@ BEGIN TRY
         END;
 
         IF NOT EXISTS (SELECT 1 FROM Klienci WHERE Email = @email)
-        BEGIN
             INSERT INTO Klienci (
                 TypKlienta, NazwaFirmy, Imie, Nazwisko, NIP, Email, Telefon, Adres, Miasto
             )
             VALUES (
                 @typ, @nazwaFirmy, @imie, @nazwisko, @nip, @email, @tel, @adres, @miasto
             );
-        END;
 
         SET @k += 1;
     END;
 
-    -- 8. Zamowienia (300)
+    -- 8. Zamowienia (300; starsze doręczone, nowsze w toku, co dziesiąte anulowane)
     DECLARE @cntKlienci INT = (SELECT COUNT(*) FROM Klienci);
-    DECLARE @cntStatusy INT = (SELECT COUNT(*) FROM StatusyZam);
 
     DECLARE @z INT = 1;
     WHILE @z <= 300
@@ -247,12 +259,11 @@ BEGIN TRY
         IF @szacowana < CAST(@dataZam AS DATE)
             SET @szacowana = DATEADD(DAY, 2, CAST(@dataZam AS DATE));
 
-        DECLARE @statusID INT = (
-            SELECT StatusID FROM (
-                SELECT StatusID, ROW_NUMBER() OVER (ORDER BY StatusID) AS rn
-                FROM StatusyZam
-            ) s WHERE s.rn = (((@z * 3) - 1) % @cntStatusy) + 1
-        );
+        DECLARE @statusID INT = CASE
+            WHEN @z % 10 = 0 THEN 6
+            WHEN @dataZam < DATEADD(DAY, -21, SYSDATETIME()) THEN 5
+            ELSE 1 + (@z % 4)
+        END;
 
         DECLARE @rabat DECIMAL(5, 2) = CASE (@z % 6)
             WHEN 0 THEN 15.00
@@ -319,87 +330,75 @@ BEGIN TRY
         WHERE pz.ZamowienieID = iti.ZamowienieID AND pz.ProduktID = iti.ProduktID
     );
 
-    -- 10. Platnosci (po 1 płatności dla każdego zamówienia z wyliczoną kwotą po rabacie)
+    -- 10. Platnosci (złożone bez płatności, pozostałe opłacone, anulowane dodatkowo ze zwrotem)
     ;WITH KwotyZam AS (
         SELECT
             z.ZamowienieID,
             z.DataZamowienia,
-            z.RabatProcent,
-            sz.NazwaStatusu,
+            z.StatusID,
             CAST(
                 SUM(pz.Ilosc * pz.CenaJednostkowa) * (1.0 - (z.RabatProcent / 100.0))
                 AS DECIMAL(12, 2)
             ) AS KwotaPoRabacie
         FROM Zamowienia z
-        JOIN StatusyZam sz ON sz.StatusID = z.StatusID
         JOIN PozycjeZamowienia pz ON pz.ZamowienieID = z.ZamowienieID
-        GROUP BY z.ZamowienieID, z.DataZamowienia, z.RabatProcent, sz.NazwaStatusu
+        GROUP BY z.ZamowienieID, z.DataZamowienia, z.StatusID, z.RabatProcent
+    ),
+    Wplaty AS (
+        SELECT ZamowienieID, KwotaPoRabacie, N'Zaksiegowana' AS StatusPlatnosci,
+               DATEADD(MINUTE, 15 + (ZamowienieID % 120), DataZamowienia) AS DataPlatnosci
+        FROM KwotyZam
+        WHERE StatusID <> 1
+        UNION ALL
+        SELECT ZamowienieID, KwotaPoRabacie, N'Zwrocona',
+               DATEADD(DAY, 1, DATEADD(MINUTE, 15 + (ZamowienieID % 120), DataZamowienia))
+        FROM KwotyZam
+        WHERE StatusID = 6
     )
     INSERT INTO Platnosci (ZamowienieID, Kwota, MetodaPlatnosci, StatusPlatnosci, DataPlatnosci)
     SELECT
-        kz.ZamowienieID,
-        CASE WHEN kz.KwotaPoRabacie > 0 THEN kz.KwotaPoRabacie ELSE 1.00 END,
-        CASE kz.ZamowienieID % 3
+        w.ZamowienieID,
+        CASE WHEN w.KwotaPoRabacie > 0 THEN w.KwotaPoRabacie ELSE 1.00 END,
+        CASE w.ZamowienieID % 3
             WHEN 0 THEN N'Przelew'
             WHEN 1 THEN N'BLIK'
             ELSE N'Karta'
         END,
-        CASE WHEN kz.NazwaStatusu = N'Anulowane' THEN N'Zwrocona' ELSE N'Zaksiegowana' END,
-        DATEADD(MINUTE, 15 + (kz.ZamowienieID % 120), kz.DataZamowienia)
-    FROM KwotyZam kz
-    WHERE NOT EXISTS (SELECT 1 FROM Platnosci p WHERE p.ZamowienieID = kz.ZamowienieID);
+        w.StatusPlatnosci,
+        w.DataPlatnosci
+    FROM Wplaty w
+    WHERE NOT EXISTS (SELECT 1 FROM Platnosci p WHERE p.ZamowienieID = w.ZamowienieID);
 
-    -- 11. PlanProdukcji (250 rekordów)
-    DECLARE @cntMoce INT = (SELECT COUNT(*) FROM MocePrzerobowe);
-    DECLARE @cntProd INT = (SELECT COUNT(*) FROM Produkty);
-    DECLARE @cntZam INT = (SELECT COUNT(*) FROM Zamowienia);
+    -- 11. PlanProdukcji (przez dbo.ZaplanujProdukcje, więc z poszanowaniem mocy przerobowych)
+    DECLARE @planZam INT, @planProd INT, @planIlosc INT, @planOd DATE, @planKoniec DATE;
 
-    DECLARE @pl INT = 1;
-    WHILE @pl <= 250
+    DECLARE kursorPlan CURSOR LOCAL STATIC FOR
+        SELECT CAST(NULL AS INT), ProduktID, 5 + (ProduktID % 6), CAST('2026-09-01' AS DATE)
+        FROM Produkty
+        UNION ALL
+        SELECT pz.ZamowienieID, pz.ProduktID, pz.Ilosc, DATEADD(DAY, 1, CAST(z.DataZamowienia AS DATE))
+        FROM PozycjeZamowienia pz
+        JOIN Zamowienia z ON z.ZamowienieID = pz.ZamowienieID
+        WHERE z.StatusID <> 6
+          AND pz.ZamowienieID % 3 = 0
+        ORDER BY 4, 1;
+
+    OPEN kursorPlan;
+    FETCH NEXT FROM kursorPlan INTO @planZam, @planProd, @planIlosc, @planOd;
+
+    WHILE @@FETCH_STATUS = 0
     BEGIN
-        DECLARE @prodPlan INT = (
-            SELECT ProduktID FROM (
-                SELECT ProduktID, ROW_NUMBER() OVER (ORDER BY ProduktID) AS rn
-                FROM Produkty
-            ) p WHERE p.rn = (((@pl * 3) - 1) % @cntProd) + 1
-        );
-
-        DECLARE @dataPlan DATE = (
-            SELECT Data FROM (
-                SELECT Data, ROW_NUMBER() OVER (ORDER BY Data) AS rn
-                FROM MocePrzerobowe
-            ) m WHERE m.rn = (((@pl * 5) - 1) % @cntMoce) + 1
-        );
-
-        DECLARE @zamPlan INT = CASE
-            WHEN @pl % 5 = 0 THEN NULL
-            ELSE (
-                SELECT ZamowienieID FROM (
-                    SELECT ZamowienieID, ROW_NUMBER() OVER (ORDER BY ZamowienieID) AS rn
-                    FROM Zamowienia
-                ) z WHERE z.rn = (((@pl * 7) - 1) % @cntZam) + 1
-            )
-        END;
-
-        DECLARE @zaplanowana INT = 2 + ((@pl * 3) % 12);
-        DECLARE @wyprodukowana INT = CASE
-            WHEN @pl % 3 = 0 THEN @zaplanowana
-            WHEN @pl % 3 = 1 THEN @zaplanowana / 2
-            ELSE 0
-        END;
-        DECLARE @zrealizowane BIT = CASE WHEN @wyprodukowana >= @zaplanowana THEN 1 ELSE 0 END;
-
-        INSERT INTO PlanProdukcji (
-            ProduktID, DataProdukcji, ZamowienieID,
-            IloscZaplanowana, IloscWyprodukowana, CzyZrealizowane
-        )
-        VALUES (
-            @prodPlan, @dataPlan, @zamPlan,
-            @zaplanowana, @wyprodukowana, @zrealizowane
-        );
-
-        SET @pl += 1;
+        EXEC dbo.ZaplanujProdukcje @planProd, @planIlosc, @planZam, @planOd, @planKoniec OUTPUT;
+        FETCH NEXT FROM kursorPlan INTO @planZam, @planProd, @planIlosc, @planOd;
     END;
+
+    CLOSE kursorPlan;
+    DEALLOCATE kursorPlan;
+
+    UPDATE PlanProdukcji
+    SET IloscWyprodukowana = IloscZaplanowana,
+        CzyZrealizowane = 1
+    WHERE DataProdukcji < CAST(SYSDATETIME() AS DATE);
 
     -- 12. Podniesienie CenaSprzedazy na podstawie realnego kosztu materiałów + robocizny
     --     (narzut od 25% do 55%, zależnie od ProduktID)
@@ -442,6 +441,12 @@ BEGIN TRY
     SET pl.Kwota = CASE WHEN nk.NowaKwota > 0 THEN nk.NowaKwota ELSE 1.00 END
     FROM dbo.Platnosci pl
     JOIN NoweKwoty nk ON nk.ZamowienieID = pl.ZamowienieID;
+
+    -- 15. Historia statusów dla wygenerowanych zamówień
+    INSERT INTO HistoriaStatusowZamowien (ZamowienieID, StatusID, DataZmiany, Komentarz)
+    SELECT z.ZamowienieID, z.StatusID, z.DataZamowienia, N'Dane wygenerowane'
+    FROM Zamowienia z
+    WHERE NOT EXISTS (SELECT 1 FROM HistoriaStatusowZamowien h WHERE h.ZamowienieID = z.ZamowienieID);
 
     COMMIT TRAN;
     PRINT N'Wygenerowano, zaktualizowano i przeliczono dane pomyślnie.';

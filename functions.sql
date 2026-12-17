@@ -1,8 +1,8 @@
 USE ProjektPBD_dev;
 GO
 
--- autor SP, sprawdzajacy AB
--- ta funkcja zwraca ksozt wyprodukowania jednej sztuki produktu (na podstawie widoku vw_KosztyProduktow)
+-- Autor: Szymon Piechnik, Sprawdzający: Alan Bieszczad, Sebastian Rogóż
+-- Zwraca koszt wyprodukowania jednej sztuki produktu (na podstawie widoku vw_KosztyProduktow).
 create or alter function dbo.PoliczKosztProduktu(@ProduktID int)
     returns decimal(12, 2)
 as
@@ -13,8 +13,8 @@ begin
 end;
 go
 
--- autor SP, sprawdzajacy AB
--- ta funkcja zwraca wartosc zamowienia po uwzglednieniu rabatu (na podstwaie widoku vw_PodsumowanieZamowien)
+-- Autor: Szymon Piechnik, Sprawdzający: Alan Bieszczad, Sebastian Rogóż
+-- Zwraca wartość zamówienia po uwzględnieniu rabatu (na podstawie widoku vw_PodsumowanieZamowien).
 create or alter function dbo.PoliczWartoscZamowienia(@ZamowienieID int)
     returns decimal(12, 2)
 as
@@ -25,8 +25,8 @@ begin
 end;
 go
 
--- autor SP, sprawdzajacy AB
--- ta funkcja zwraca sume wplat za zamowienie pomniejszona o zwroty (na podstawie widoku vw_PodsumowanieZamowien)
+-- Autor: Szymon Piechnik, Sprawdzający: Alan Bieszczad, Sebastian Rogóż
+-- Zwraca sumę wpłat za zamówienie pomniejszoną o zwroty (na podstawie widoku vw_PodsumowanieZamowien).
 create or alter function dbo.PoliczSumeWplat(@ZamowienieID int)
     returns decimal(12, 2)
 as
@@ -36,10 +36,9 @@ begin
             where ZamowienieID = @ZamowienieID);
 end;
 go
-
--- autor SP, sprawdzajacy AB
--- ta funkcja zwraca liczbe wonlych roboczogodzin w danym dniu (moce przerobowe - zaplanowana produkcja),
--- null jesli dnia nie ma w kalendarzu mocy przerobowych
+-- Autor: Szymon Piechnik, Sprawdzający: Alan Bieszczad, Sebastian Rogóż
+-- Zwraca liczbę wolnych roboczogodzin w danym dniu (moce przerobowe minus zaplanowana produkcja),
+-- NULL, jeśli dnia nie ma w kalendarzu mocy przerobowych.
 create or alter function dbo.PoliczWolneGodziny(@Data date)
     returns decimal(10, 2)
 as
@@ -58,8 +57,8 @@ begin
 end;
 go
 
--- autor SP, sprawdzajacy AB
--- ta funkcja wylicza rabat dla nowego zamowienia: za jego wartosc (do 5%) i za zamowienia klienta doreczone w ostatnim roku (do 5%)
+-- Autor: Szymon Piechnik, Sprawdzający: Alan Bieszczad, Sebastian Rogóż
+-- Wylicza rabat dla nowego zamówienia: za jego wartość (do 5%) i za zamówienia klienta doręczone w ostatnim roku (do 5%).
 create or alter function dbo.PoliczRabat(@KlientID int, @WartoscZamowienia decimal(12, 2))
     returns decimal(5, 2)
 as
@@ -85,9 +84,8 @@ begin
     return @Rabat;
 end;
 go
-
--- autor SP, sprawdzacjacy AB
--- ta funkcja zwraca historie zamowien klienta w podanym przedziale dat: status, wartosc, rabat i kwote zaplacona
+-- Autor: Szymon Piechnik, Sprawdzający: Alan Bieszczad, Sebastian Rogóż
+-- Zwraca historię zamówień klienta w podanym przedziale dat: status, wartość, rabat i kwotę zapłaconą.
 create or alter function dbo.PokazHistorieZamowien(@KlientID int, @Od date, @Do date)
     returns table
 as
@@ -105,8 +103,8 @@ where KlientID = @KlientID
   and cast(DataZamowienia as date) between @Od and @Do;
 go
 
--- autor SP, sprawdzajacy AB
--- ta funckja zwraca plan prdukcji w podamym przedziale dat, zsumowany dla kazdego produktu, wraz z potzrebami roboczogodzinami
+-- Autor: Szymon Piechnik, Sprawdzający: Alan Bieszczad, Sebastian Rogóż
+-- Zwraca plan produkcji w podanym przedziale dat, zsumowany dla każdego produktu, wraz z potrzebnymi roboczogodzinami.
 create or alter function dbo.PokazPlanProdukcji(@Od date, @Do date)
     returns table
 as
