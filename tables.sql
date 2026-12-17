@@ -1,3 +1,6 @@
+-- Autor: SR Sprawdzający:
+
+
 CREATE DATABASE ProjektPBD_dev;
 GO
 USE ProjektPBD_dev;

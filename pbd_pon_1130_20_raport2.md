@@ -85,6 +85,10 @@ nr zespołu: 20
 
 ![[schemat.png]]
 
+Diagram alternatywny
+
+![[diagram2.png]]
+
 # 3. Opis tabel
 
 ### Klienci
