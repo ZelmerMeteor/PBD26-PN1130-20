@@ -1,7 +1,7 @@
 USE ProjektPBD_dev;
 GO
 
--- autor SP, sprawdzajacy
+-- autor SP, sprawdzajacy AB
 -- ta funkcja zwraca ksozt wyprodukowania jednej sztuki produktu (na podstawie widoku vw_KosztyProduktow)
 create or alter function dbo.PoliczKosztProduktu(@ProduktID int)
     returns decimal(12, 2)
@@ -13,7 +13,7 @@ begin
 end;
 go
 
--- autor SP, sprawdzajacy
+-- autor SP, sprawdzajacy AB
 -- ta funkcja zwraca wartosc zamowienia po uwzglednieniu rabatu (na podstwaie widoku vw_PodsumowanieZamowien)
 create or alter function dbo.PoliczWartoscZamowienia(@ZamowienieID int)
     returns decimal(12, 2)
@@ -25,7 +25,7 @@ begin
 end;
 go
 
--- autor SP, sprawdzajacy
+-- autor SP, sprawdzajacy AB
 -- ta funkcja zwraca sume wplat za zamowienie pomniejszona o zwroty (na podstawie widoku vw_PodsumowanieZamowien)
 create or alter function dbo.PoliczSumeWplat(@ZamowienieID int)
     returns decimal(12, 2)
@@ -37,8 +37,8 @@ begin
 end;
 go
 
--- autor SP, sprawdzajacy
--- ta funkcja zwraca liczbe wonlych robcozogodzin w danym dniu (moce przerobowe - zaplanowana produkcja),
+-- autor SP, sprawdzajacy AB
+-- ta funkcja zwraca liczbe wonlych roboczogodzin w danym dniu (moce przerobowe - zaplanowana produkcja),
 -- null jesli dnia nie ma w kalendarzu mocy przerobowych
 create or alter function dbo.PoliczWolneGodziny(@Data date)
     returns decimal(10, 2)
@@ -58,7 +58,7 @@ begin
 end;
 go
 
--- autor SP, sprawdzajacy
+-- autor SP, sprawdzajacy AB
 -- ta funkcja wylicza rabat dla nowego zamowienia: za jego wartosc (do 5%) i za zamowienia klienta doreczone w ostatnim roku (do 5%)
 create or alter function dbo.PoliczRabat(@KlientID int, @WartoscZamowienia decimal(12, 2))
     returns decimal(5, 2)
@@ -86,7 +86,7 @@ begin
 end;
 go
 
--- autor SP, sprawdzacjacy
+-- autor SP, sprawdzacjacy AB
 -- ta funkcja zwraca historie zamowien klienta w podanym przedziale dat: status, wartosc, rabat i kwote zaplacona
 create or alter function dbo.PokazHistorieZamowien(@KlientID int, @Od date, @Do date)
     returns table
@@ -105,7 +105,7 @@ where KlientID = @KlientID
   and cast(DataZamowienia as date) between @Od and @Do;
 go
 
--- autor SP, sprawdzajacy
+-- autor SP, sprawdzajacy AB
 -- ta funckja zwraca plan prdukcji w podamym przedziale dat, zsumowany dla kazdego produktu, wraz z potzrebami roboczogodzinami
 create or alter function dbo.PokazPlanProdukcji(@Od date, @Do date)
     returns table

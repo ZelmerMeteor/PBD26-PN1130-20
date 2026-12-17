@@ -75,7 +75,7 @@ BEGIN TRY
         IF NOT EXISTS (SELECT 1 FROM MocePrzerobowe WHERE Data = @d)
         BEGIN
             DECLARE @godz INT = CASE
-                WHEN DATEPART(WEEKDAY, @d) IN (1, 7) THEN 0 -- weekend / brak produkcji lub niska moc
+                WHEN DATEPART(WEEKDAY, @d) IN (1, 7) THEN 0
                 WHEN @dniDodane % 15 = 0 THEN 24
                 WHEN @dniDodane % 7 = 0 THEN 48
                 ELSE 40
@@ -96,8 +96,6 @@ BEGIN TRY
     END;
 
     -- 5. Produkty (25)
-    DECLARE @minKat INT = (SELECT MIN(KategoriaID) FROM KategorieProduktow);
-    DECLARE @maxKat INT = (SELECT MAX(KategoriaID) FROM KategorieProduktow);
     DECLARE @cntKat INT = (SELECT COUNT(*) FROM KategorieProduktow);
 
     DECLARE @p INT = 1;
@@ -148,8 +146,7 @@ BEGIN TRY
         SELECT
             pl.ProduktID,
             kl.KomponentID,
-            1 + ((pl.p_rn + kl.k_rn) % 4) AS IloscPotrzebna,
-            (((pl.p_rn * 3 + n5.o * 5 - 1) % kc.cnt) + 1) AS target_k_rn
+            1 + ((pl.p_rn + kl.k_rn) % 4) AS IloscPotrzebna
         FROM ProdList pl
         CROSS JOIN KompCount kc
         CROSS JOIN Nums5 n5
@@ -239,7 +236,7 @@ BEGIN TRY
         );
 
         DECLARE @wymagana DATE = CASE
-            WHEN @z % 4 = 0 THEN NULL -- tryb ASAP
+            WHEN @z % 4 = 0 THEN NULL
             ELSE DATEADD(DAY, 3 + (@z % 12), CAST(@dataZam AS DATE))
         END;
 
@@ -247,7 +244,6 @@ BEGIN TRY
             WHEN @wymagana IS NOT NULL THEN DATEADD(DAY, -1 + (@z % 3), @wymagana)
             ELSE DATEADD(DAY, 2 + (@z % 7), CAST(@dataZam AS DATE))
         END;
-        -- Upewniamy się, że szacowana nie jest wcześniejsza niż data zamówienia
         IF @szacowana < CAST(@dataZam AS DATE)
             SET @szacowana = DATEADD(DAY, 2, CAST(@dataZam AS DATE));
 
@@ -286,7 +282,7 @@ BEGIN TRY
         SET @z += 1;
     END;
 
-   -- 9. PozycjeZamowienia (1 do 4 pozycji na każde zamówienie)
+    -- 9. PozycjeZamowienia (1 do 4 pozycji na każde zamówienie)
     ;WITH ZamList AS (
         SELECT ZamowienieID, ROW_NUMBER() OVER (ORDER BY ZamowienieID) AS z_rn
         FROM Zamowienia
@@ -353,7 +349,7 @@ BEGIN TRY
     FROM KwotyZam kz
     WHERE NOT EXISTS (SELECT 1 FROM Platnosci p WHERE p.ZamowienieID = kz.ZamowienieID);
 
-    -- 11. PlanProdukcji (250 rekordów powiązanych z MocePrzerobowe, Produkty i opcjonalnie Zamowienia)
+    -- 11. PlanProdukcji (250 rekordów)
     DECLARE @cntMoce INT = (SELECT COUNT(*) FROM MocePrzerobowe);
     DECLARE @cntProd INT = (SELECT COUNT(*) FROM Produkty);
     DECLARE @cntZam INT = (SELECT COUNT(*) FROM Zamowienia);
@@ -376,7 +372,7 @@ BEGIN TRY
         );
 
         DECLARE @zamPlan INT = CASE
-            WHEN @pl % 5 = 0 THEN NULL -- produkcja na zapas magazynowy
+            WHEN @pl % 5 = 0 THEN NULL
             ELSE (
                 SELECT ZamowienieID FROM (
                     SELECT ZamowienieID, ROW_NUMBER() OVER (ORDER BY ZamowienieID) AS rn
@@ -405,8 +401,50 @@ BEGIN TRY
         SET @pl += 1;
     END;
 
+    -- 12. Podniesienie CenaSprzedazy na podstawie realnego kosztu materiałów + robocizny
+    --     (narzut od 25% do 55%, zależnie od ProduktID)
+    ;WITH Koszty AS (
+        SELECT
+            p.ProduktID,
+            p.KosztRobocizny + ISNULL(SUM(sp.IloscPotrzebna * k.KosztJednostkowy), 0) AS KosztCalkowity
+        FROM dbo.Produkty p
+        LEFT JOIN dbo.SkladProduktu sp ON sp.ProduktID = p.ProduktID
+        LEFT JOIN dbo.Komponenty k ON k.KomponentID = sp.KomponentID
+        GROUP BY p.ProduktID, p.KosztRobocizny
+    )
+    UPDATE p
+    SET p.CenaSprzedazy = CAST(
+        ROUND(ko.KosztCalkowity * (1.25 + ((p.ProduktID % 7) * 0.05)), 2)
+        AS DECIMAL(10, 2)
+    )
+    FROM dbo.Produkty p
+    JOIN Koszty ko ON ko.ProduktID = p.ProduktID;
+
+    -- 13. Aktualizacja cen jednostkowych w PozycjeZamowienia
+    UPDATE pz
+    SET pz.CenaJednostkowa = p.CenaSprzedazy
+    FROM dbo.PozycjeZamowienia pz
+    JOIN dbo.Produkty p ON p.ProduktID = pz.ProduktID;
+
+    -- 14. Przeliczenie kwot w Platnosci na nowo (z uwzględnieniem rabatu)
+    ;WITH NoweKwoty AS (
+        SELECT
+            z.ZamowienieID,
+            CAST(
+                SUM(pz.Ilosc * pz.CenaJednostkowa) * (1.0 - (z.RabatProcent / 100.0))
+                AS DECIMAL(12, 2)
+            ) AS NowaKwota
+        FROM dbo.Zamowienia z
+        JOIN dbo.PozycjeZamowienia pz ON pz.ZamowienieID = z.ZamowienieID
+        GROUP BY z.ZamowienieID, z.RabatProcent
+    )
+    UPDATE pl
+    SET pl.Kwota = CASE WHEN nk.NowaKwota > 0 THEN nk.NowaKwota ELSE 1.00 END
+    FROM dbo.Platnosci pl
+    JOIN NoweKwoty nk ON nk.ZamowienieID = pl.ZamowienieID;
+
     COMMIT TRAN;
-    PRINT N'Wygenerowano i wstawiono duży zestaw danych pomyślnie.';
+    PRINT N'Wygenerowano, zaktualizowano i przeliczono dane pomyślnie.';
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
